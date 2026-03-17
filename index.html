@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz de Biologia e História</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: linear-gradient(180deg, #eef2ff 0%, #f8fafc 100%);
+      color: #111827;
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 20px; }
+    .hero, .card {
+      background: rgba(255,255,255,.95);
+      border-radius: 24px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      padding: 20px;
+      margin-bottom: 18px;
+      border: 1px solid rgba(148,163,184,.18);
+    }
+    h1 { margin: 0 0 8px; font-size: 34px; }
+    h2 { margin: 10px 0; font-size: 22px; }
+    h3 { margin: 0 0 10px; }
+    p { line-height: 1.55; }
+    .muted { color: #64748b; }
+    .toolbar, .filters, .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      border: none;
+      border-radius: 14px;
+      padding: 12px 16px;
+      cursor: pointer;
+      font-weight: 700;
+      transition: .2s ease;
+    }
+    button:hover { transform: translateY(-1px); }
+    .primary { background: #111827; color: #fff; }
+    .secondary { background: #e5e7eb; color: #111827; }
+    .accent { background: #2563eb; color: #fff; }
+    .success { background: #16a34a; color: #fff; }
+    .danger { background: #dc2626; color: #fff; }
+    .warning { background: #f59e0b; color: #111827; }
+    .chip { background: #dbeafe; color: #1e3a8a; font-size: 12px; padding: 7px 10px; border-radius: 999px; display: inline-block; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .option {
+      display: block; width: 100%; text-align: left; margin-top: 10px;
+      background: #f8fafc; border: 2px solid transparent;
+    }
+    .option:hover { background: #eef2ff; }
+    .selected { border-color: #64748b; background: #e2e8f0; }
+    .correct { border-color: #16a34a; background: #dcfce7; }
+    .wrong { border-color: #dc2626; background: #fee2e2; }
+    textarea, input {
+      width: 100%; padding: 14px; border: 1px solid #cbd5e1; border-radius: 14px; font: inherit;
+      background: white;
+    }
+    textarea { min-height: 120px; resize: vertical; margin-top: 12px; }
+    .answer-box, .hint-box {
+      margin-top: 12px; padding: 14px; border-radius: 14px; background: #f8fafc;
+    }
+    .answer-box { border-left: 4px solid #2563eb; }
+    .hint-box { border-left: 4px solid #f59e0b; }
+    .question-header { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .grid-2 { display: grid; grid-template-columns: 1.1fr .9fr; gap: 18px; }
+    .table-wrap { overflow: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+    th { color: #475569; font-size: 14px; }
+    .small { font-size: 13px; }
+    .empty { padding: 20px; text-align: center; color: #64748b; }
+    .pill { display:inline-block; padding: 5px 10px; border-radius: 999px; background:#eef2ff; color:#3730a3; font-size:12px; font-weight:700; }
+    .sticky-top { position: sticky; top: 12px; }
+    @media (max-width: 900px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      h1 { font-size: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="hero">
+      <h1>Quiz de Biologia e História</h1>
+      <p class="muted">Agora com nome do jogador, ranking local, dicas por questão e correção manual das discursivas.</p>
+      <div class="row" style="margin-top:16px; align-items:end;">
+        <div style="flex:1; min-width:240px;">
+          <label class="small muted">Seu nome</label>
+          <input id="playerName" placeholder="Ex: Pedro" maxlength="25" />
+        </div>
+        <button class="accent" onclick="savePlayerName()">Entrar no quiz</button>
+        <button class="primary" onclick="toggleAnswers()" id="toggleBtn">Mostrar gabarito</button>
+        <button class="secondary" onclick="resetQuiz()">Resetar</button>
+        <button class="success" onclick="submitScore()">Enviar pontuação</button>
+      </div>
+      <p class="small muted" style="margin-top:10px;">Obs.: o ranking é <b>local</b>. Funciona no navegador desse PC. Se quiser ranking realmente global entre celulares/PCs diferentes, depois eu adapto com Firebase.</p>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <div class="stats">
+          <div class="card">
+            <div class="muted">Filtro</div>
+            <div class="filters" style="margin-top:12px;">
+              <button class="primary" onclick="setFilter('Todas')">Todas</button>
+              <button class="secondary" onclick="setFilter('Biologia')">Biologia</button>
+              <button class="secondary" onclick="setFilter('História')">História</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="muted">Questões visíveis</div>
+            <h2 id="visibleCount">60</h2>
+          </div>
+          <div class="card">
+            <div class="muted">Objetivas</div>
+            <h2 id="scoreCount">0 / 44</h2>
+          </div>
+          <div class="card">
+            <div class="muted">Discursivas marcadas</div>
+            <h2 id="discursiveCount">0 / 16</h2>
+          </div>
+        </div>
+
+        <div id="quiz"></div>
+      </div>
+
+      <div>
+        <div class="sticky-top">
+          <div class="card">
+            <h3>Como funciona</h3>
+            <p class="small muted">Nas objetivas, o site corrige sozinho. Nas discursivas, você clica em <b>Acertei</b> ou <b>Errei</b> depois de comparar sua resposta com o gabarito.</p>
+          </div>
+
+          <div class="card">
+            <h3>Ranking</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Nome</th>
+                    <th>Nota</th>
+                    <th>Data</th>
+                  </tr>
+                </thead>
+                <tbody id="rankingBody">
+                  <tr><td colspan="4" class="empty">Ninguém enviou ainda.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const questions = [
+      { id: 1, subject: 'Biologia', type: 'multiple', question: 'A fotossíntese ocorre principalmente em qual organela?', options: ['Mitocôndria', 'Ribossomo', 'Cloroplasto', 'Núcleo'], answer: 2, hint: 'Pense na organela que tem clorofila.' },
+      { id: 2, subject: 'Biologia', type: 'multiple', question: 'Na fotossíntese, a energia da luz é utilizada para:', options: ['quebrar glicose', 'produzir ATP e NADPH', 'produzir CO2', 'destruir clorofila'], answer: 1, hint: 'A luz serve para gerar moléculas energéticas da fase clara.' },
+      { id: 3, subject: 'Biologia', type: 'multiple', question: 'A fase clara da fotossíntese ocorre:', options: ['no estroma', 'no citoplasma', 'nos tilacóides', 'na membrana celular'], answer: 2, hint: 'É a parte do cloroplasto em forma de discos empilhados.' },
+      { id: 4, subject: 'Biologia', type: 'multiple', question: 'A fase escura da fotossíntese também é chamada de:', options: ['Ciclo de Krebs', 'Ciclo de Calvin', 'Cadeia respiratória', 'Glicólise'], answer: 1, hint: 'Não é da respiração, é o ciclo que fixa o CO2.' },
+      { id: 5, subject: 'Biologia', type: 'multiple', question: 'Na fotossíntese, o oxigênio liberado vem principalmente da:', options: ['glicose', 'água', 'luz', 'clorofila'], answer: 1, hint: 'A água sofre quebra na fase clara.' },
+      { id: 6, subject: 'Biologia', type: 'multiple', question: 'A equação correta da fotossíntese é:', options: ['CO2 + O2 -> glicose', 'glicose -> CO2 + água', 'CO2 + água + luz -> glicose + O2', 'glicose + oxigênio -> CO2'], answer: 2, hint: 'Entrada: CO2, água e luz. Saída: glicose e oxigênio.' },
+      { id: 7, subject: 'Biologia', type: 'multiple', question: 'O principal produto energético da fotossíntese é:', options: ['ATP', 'glicose', 'água', 'oxigênio'], answer: 1, hint: 'É o alimento produzido pela planta.' },
+      { id: 8, subject: 'Biologia', type: 'multiple', question: 'A quimiossíntese é realizada principalmente por:', options: ['plantas', 'fungos', 'bactérias', 'animais'], answer: 2, hint: 'São seres procariontes autotróficos.' },
+      { id: 9, subject: 'Biologia', type: 'multiple', question: 'A principal diferença entre fotossíntese e quimiossíntese é:', options: ['uso de água', 'uso de glicose', 'fonte de energia', 'produção de oxigênio'], answer: 2, hint: 'Uma usa luz; a outra, energia química.' },
+      { id: 10, subject: 'Biologia', type: 'multiple', question: 'Na quimiossíntese, a energia vem de:', options: ['luz solar', 'calor', 'reações químicas', 'respiração'], answer: 2, hint: 'Está no próprio nome.' },
+      { id: 11, subject: 'Biologia', type: 'multiple', question: 'A respiração celular tem como objetivo principal:', options: ['produzir glicose', 'produzir energia', 'produzir oxigênio', 'produzir clorofila'], answer: 1, hint: 'ATP.' },
+      { id: 12, subject: 'Biologia', type: 'multiple', question: 'A equação geral da respiração celular é:', options: ['glicose + oxigênio -> CO2 + água + energia', 'CO2 + água -> glicose', 'oxigênio + água -> glicose', 'glicose + água -> clorofila'], answer: 0, hint: 'É quase o inverso da fotossíntese.' },
+      { id: 13, subject: 'Biologia', type: 'multiple', question: 'A primeira etapa da respiração celular é:', options: ['ciclo de Krebs', 'cadeia respiratória', 'glicólise', 'fermentação'], answer: 2, hint: 'Acontece no citoplasma.' },
+      { id: 14, subject: 'Biologia', type: 'multiple', question: 'A glicólise ocorre:', options: ['no núcleo', 'no citoplasma', 'na mitocôndria', 'no cloroplasto'], answer: 1, hint: 'Fora da mitocôndria.' },
+      { id: 15, subject: 'Biologia', type: 'multiple', question: 'O ciclo de Krebs ocorre:', options: ['no citoplasma', 'na matriz mitocondrial', 'nos tilacóides', 'no núcleo'], answer: 1, hint: 'Dentro da mitocôndria, mas não nas cristas.' },
+      { id: 16, subject: 'Biologia', type: 'multiple', question: 'A cadeia respiratória ocorre:', options: ['nas cristas da mitocôndria', 'no citoplasma', 'no núcleo', 'no ribossomo'], answer: 0, hint: 'Fica na membrana interna da mitocôndria.' },
+      { id: 17, subject: 'Biologia', type: 'multiple', question: 'O oxigênio na respiração celular atua como:', options: ['fonte de energia', 'enzima', 'aceptor final de elétrons', 'catalisador'], answer: 2, hint: 'Ele recebe os elétrons no fim da cadeia.' },
+      { id: 18, subject: 'Biologia', type: 'multiple', question: 'A maior produção de ATP ocorre em:', options: ['glicólise', 'ciclo de Krebs', 'cadeia respiratória', 'fermentação'], answer: 2, hint: 'Última etapa da respiração aeróbica.' },
+      { id: 19, subject: 'Biologia', type: 'multiple', question: 'Na fotossíntese ocorre consumo de:', options: ['oxigênio', 'glicose', 'gás carbônico', 'ATP'], answer: 2, hint: 'A planta retira isso do ar.' },
+      { id: 20, subject: 'Biologia', type: 'multiple', question: 'Na respiração celular ocorre produção de:', options: ['oxigênio', 'gás carbônico', 'luz', 'clorofila'], answer: 1, hint: 'Sai como resíduo da oxidação da glicose.' },
+      { id: 21, subject: 'Biologia', type: 'multiple', question: 'Fotossíntese e respiração celular são processos:', options: ['independentes', 'opostos', 'complementares', 'iguais'], answer: 2, hint: 'Um usa produtos do outro.' },
+      { id: 22, subject: 'Biologia', type: 'multiple', question: 'O ponto de compensação luminosa ocorre quando:', options: ['só há fotossíntese', 'só há respiração', 'fotossíntese = respiração', 'não há metabolismo'], answer: 2, hint: 'Sem ganho líquido de matéria orgânica.' },
+      { id: 23, subject: 'Biologia', type: 'text', question: 'Explique o que é fotossíntese.', sample: 'Processo em que plantas, algas e algumas bactérias produzem glicose usando luz, água e gás carbônico, liberando oxigênio.', hint: 'Fale de luz, CO2, água, glicose e oxigênio.' },
+      { id: 24, subject: 'Biologia', type: 'text', question: 'Explique o que é quimiossíntese.', sample: 'Processo em que algumas bactérias produzem matéria orgânica sem luz, usando energia de reações químicas.', hint: 'Destaque que não usa luz.' },
+      { id: 25, subject: 'Biologia', type: 'text', question: 'Cite as três etapas da respiração celular.', sample: 'Glicólise, ciclo de Krebs e cadeia respiratória.', hint: 'Uma no citoplasma e duas ligadas à mitocôndria.' },
+      { id: 26, subject: 'Biologia', type: 'text', question: 'Explique a função do oxigênio na respiração celular.', sample: 'Ele age como aceptor final de elétrons na cadeia respiratória, permitindo maior produção de ATP.', hint: 'Use a expressão “aceptor final de elétrons”.' },
+      { id: 27, subject: 'Biologia', type: 'text', question: 'Explique a diferença entre fotossíntese e respiração.', sample: 'Na fotossíntese, a planta produz glicose e oxigênio usando luz; na respiração, a célula quebra glicose para obter energia, consumindo oxigênio.', hint: 'Uma produz alimento; a outra libera energia.' },
+      { id: 28, subject: 'Biologia', type: 'text', question: 'O que acontece no ponto de compensação luminosa?', sample: 'A taxa de fotossíntese fica igual à taxa de respiração.', hint: 'Pense em igualdade entre dois processos.' },
+      { id: 29, subject: 'Biologia', type: 'text', question: 'Por que a luz é importante para a fotossíntese?', sample: 'Porque fornece a energia necessária para a fase clara e para a produção de moléculas energéticas.', hint: 'Sem luz não há fase clara.' },
+      { id: 30, subject: 'Biologia', type: 'text', question: 'Qual a importância da respiração celular para os seres vivos?', sample: 'Ela produz ATP, que fornece energia para o funcionamento das células.', hint: 'Resposta gira em torno de ATP e energia.' },
+      { id: 31, subject: 'História', type: 'multiple', question: 'O Iluminismo valorizava principalmente:', options: ['tradição', 'religião', 'razão', 'monarquia'], answer: 2, hint: 'O nome já lembra luz da razão.' },
+      { id: 32, subject: 'História', type: 'multiple', question: 'O Iluminismo surgiu principalmente no:', options: ['século XV', 'século XVI', 'século XVII', 'século XVIII'], answer: 3, hint: 'Século das revoluções atlânticas.' },
+      { id: 33, subject: 'História', type: 'multiple', question: 'O Iluminismo criticava principalmente:', options: ['democracia', 'absolutismo', 'ciência', 'comércio'], answer: 1, hint: 'Eles eram contra o poder absoluto dos reis.' },
+      { id: 34, subject: 'História', type: 'multiple', question: 'Quem defendia os direitos naturais?', options: ['Montesquieu', 'Locke', 'Voltaire', 'Rousseau'], answer: 1, hint: 'Vida, liberdade e propriedade.' },
+      { id: 35, subject: 'História', type: 'multiple', question: 'Quem criou a teoria da divisão dos poderes?', options: ['Locke', 'Montesquieu', 'Voltaire', 'Adam Smith'], answer: 1, hint: 'Executivo, Legislativo e Judiciário.' },
+      { id: 36, subject: 'História', type: 'multiple', question: 'Quem defendia liberdade religiosa?', options: ['Voltaire', 'Rousseau', 'Locke', 'Montesquieu'], answer: 0, hint: 'Também defendia liberdade de expressão.' },
+      { id: 37, subject: 'História', type: 'multiple', question: 'Quem defendia o contrato social?', options: ['Rousseau', 'Locke', 'Adam Smith', 'Voltaire'], answer: 0, hint: 'A soberania vem do povo.' },
+      { id: 38, subject: 'História', type: 'multiple', question: 'O principal pensador do liberalismo econômico foi:', options: ['Voltaire', 'Rousseau', 'Adam Smith', 'Locke'], answer: 2, hint: 'Autor de “A Riqueza das Nações”.' },
+      { id: 39, subject: 'História', type: 'multiple', question: 'Adam Smith escreveu:', options: ['Contrato Social', 'Espírito das Leis', 'A Riqueza das Nações', 'Leviatã'], answer: 2, hint: 'Livro clássico do liberalismo econômico.' },
+      { id: 40, subject: 'História', type: 'multiple', question: 'O liberalismo econômico defende:', options: ['controle total do Estado', 'livre mercado', 'economia estatal', 'absolutismo'], answer: 1, hint: 'Pouca intervenção do Estado.' },
+      { id: 41, subject: 'História', type: 'multiple', question: 'O despotismo esclarecido foi:', options: ['democracia', 'monarquia com ideias iluministas', 'república', 'socialismo'], answer: 1, hint: 'Rei absoluto, mas com algumas reformas.' },
+      { id: 42, subject: 'História', type: 'multiple', question: 'A frase que resume o despotismo esclarecido é:', options: ['tudo pelo rei', 'tudo pelo povo', 'tudo para o povo, nada pelo povo', 'poder popular'], answer: 2, hint: 'O povo não participa diretamente.' },
+      { id: 43, subject: 'História', type: 'multiple', question: 'Antes da independência, os EUA eram:', options: ['colônias espanholas', 'colônias inglesas', 'colônias francesas', 'colônias portuguesas'], answer: 1, hint: 'Eram 13 colônias da Inglaterra.' },
+      { id: 44, subject: 'História', type: 'multiple', question: 'Quantas colônias inglesas existiam?', options: ['10', '13', '15', '20'], answer: 1, hint: 'Número clássico desse conteúdo.' },
+      { id: 45, subject: 'História', type: 'multiple', question: 'Um dos principais motivos da independência foi:', options: ['falta de terras', 'impostos ingleses', 'fome', 'guerras internas'], answer: 1, hint: 'Taxação sem representação política.' },
+      { id: 46, subject: 'História', type: 'multiple', question: 'O Boston Tea Party ocorreu em:', options: ['1750', '1760', '1773', '1789'], answer: 2, hint: 'Pouco antes da independência.' },
+      { id: 47, subject: 'História', type: 'multiple', question: 'A independência dos EUA foi declarada em:', options: ['1770', '1776', '1787', '1800'], answer: 1, hint: 'Mesmo ano da Declaração de Independência.' },
+      { id: 48, subject: 'História', type: 'multiple', question: 'O principal autor da Declaração de Independência foi:', options: ['George Washington', 'Thomas Jefferson', 'John Locke', 'Adam Smith'], answer: 1, hint: 'Virou presidente depois.' },
+      { id: 49, subject: 'História', type: 'multiple', question: 'A Constituição dos EUA foi criada em:', options: ['1776', '1787', '1800', '1820'], answer: 1, hint: 'Depois da independência, para organizar o novo país.' },
+      { id: 50, subject: 'História', type: 'multiple', question: 'O primeiro presidente dos EUA foi:', options: ['Jefferson', 'Washington', 'Lincoln', 'Adams'], answer: 1, hint: 'Nome da capital federal.' },
+      { id: 51, subject: 'História', type: 'multiple', question: 'O sistema político criado foi:', options: ['monarquia', 'república', 'ditadura', 'império'], answer: 1, hint: 'Sem rei.' },
+      { id: 52, subject: 'História', type: 'multiple', question: 'Após a independência continuou existindo:', options: ['democracia plena', 'escravidão', 'igualdade social', 'voto universal'], answer: 1, hint: 'Nem todos ficaram livres após a independência.' },
+      { id: 53, subject: 'História', type: 'text', question: 'Explique o que foi o Iluminismo.', sample: 'Movimento intelectual do século XVIII que valorizava a razão, a liberdade e criticava o absolutismo.', hint: 'Use “razão”, “século XVIII” e “crítica ao absolutismo”.' },
+      { id: 54, subject: 'História', type: 'text', question: 'Cite dois pensadores iluministas.', sample: 'John Locke e Montesquieu.', hint: 'Também valem Voltaire e Rousseau.' },
+      { id: 55, subject: 'História', type: 'text', question: 'Explique o que foi o despotismo esclarecido.', sample: 'Foi a adoção de ideias iluministas por reis absolutistas, sem abrir mão do poder.', hint: 'Reformas sem dividir o poder.' },
+      { id: 56, subject: 'História', type: 'text', question: 'Explique o que foi o Boston Tea Party.', sample: 'Protesto de colonos em 1773 contra impostos ingleses, quando carregamentos de chá foram jogados no mar.', hint: 'Protesto contra taxação britânica.' },
+      { id: 57, subject: 'História', type: 'text', question: 'Explique um motivo da independência dos EUA.', sample: 'A cobrança de impostos pela Inglaterra sem representação política das colônias no parlamento.', hint: '“Impostos sem representação.”' },
+      { id: 58, subject: 'História', type: 'text', question: 'Explique o que foi a Declaração de Independência.', sample: 'Documento de 1776 que oficializou a separação das 13 colônias da Inglaterra.', hint: 'Pense em ruptura oficial.' },
+      { id: 59, subject: 'História', type: 'text', question: 'O que foi a Constituição de 1787?', sample: 'Foi a constituição que organizou os EUA como república federal com divisão de poderes.', hint: 'Organização política do novo país.' },
+      { id: 60, subject: 'História', type: 'text', question: 'Cite uma permanência histórica após a independência.', sample: 'A escravidão continuou existindo.', hint: 'Nem todos passaram a ter direitos.' }
+    ];
+
+    let showAnswers = false;
+    let currentFilter = 'Todas';
+    const answers = JSON.parse(localStorage.getItem('quizAnswers') || '{}');
+    const discursiveMarks = JSON.parse(localStorage.getItem('quizDiscursiveMarks') || '{}');
+    const hintOpen = JSON.parse(localStorage.getItem('quizHintOpen') || '{}');
+    let playerName = localStorage.getItem('quizPlayerName') || '';
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('playerName').value = playerName;
+      renderQuiz();
+      renderRanking();
+    });
+
+    function saveState() {
+      localStorage.setItem('quizAnswers', JSON.stringify(answers));
+      localStorage.setItem('quizDiscursiveMarks', JSON.stringify(discursiveMarks));
+      localStorage.setItem('quizHintOpen', JSON.stringify(hintOpen));
+    }
+
+    function savePlayerName() {
+      const input = document.getElementById('playerName');
+      playerName = input.value.trim();
+      localStorage.setItem('quizPlayerName', playerName);
+      alert(playerName ? `Nome salvo: ${playerName}` : 'Digite seu nome primeiro.');
+    }
+
+    function getFilteredQuestions() {
+      return currentFilter === 'Todas' ? questions : questions.filter(q => q.subject === currentFilter);
+    }
+
+    function getObjectiveStats(filtered) {
+      const objective = filtered.filter(q => q.type === 'multiple');
+      const correct = objective.filter(q => answers[q.id] === q.answer).length;
+      return { total: objective.length, correct };
+    }
+
+    function getDiscursiveStats(filtered) {
+      const texts = filtered.filter(q => q.type === 'text');
+      const markedCorrect = texts.filter(q => discursiveMarks[q.id] === 'correct').length;
+      return { total: texts.length, correct: markedCorrect };
+    }
+
+    function getTotalGrade() {
+      const objective = questions.filter(q => q.type === 'multiple');
+      const text = questions.filter(q => q.type === 'text');
+      const objectiveCorrect = objective.filter(q => answers[q.id] === q.answer).length;
+      const discursiveCorrect = text.filter(q => discursiveMarks[q.id] === 'correct').length;
+      const totalCorrect = objectiveCorrect + discursiveCorrect;
+      return { totalCorrect, total: questions.length, percent: Math.round((totalCorrect / questions.length) * 100) };
+    }
+
+    function renderQuiz() {
+      const quiz = document.getElementById('quiz');
+      const filtered = getFilteredQuestions();
+      document.getElementById('visibleCount').textContent = filtered.length;
+
+      const objectiveStats = getObjectiveStats(filtered);
+      const discursiveStats = getDiscursiveStats(filtered);
+      document.getElementById('scoreCount').textContent = `${objectiveStats.correct} / ${objectiveStats.total}`;
+      document.getElementById('discursiveCount').textContent = `${discursiveStats.correct} / ${discursiveStats.total}`;
+      document.getElementById('toggleBtn').textContent = showAnswers ? 'Ocultar gabarito' : 'Mostrar gabarito';
+
+      quiz.innerHTML = filtered.map(q => {
+        if (q.type === 'multiple') {
+          return `
+            <div class="card">
+              <div class="question-header">
+                <div class="muted">${q.subject} • Questão ${q.id}</div>
+                <span class="chip">Múltipla escolha</span>
+              </div>
+              <h2>${q.question}</h2>
+              <div class="row" style="margin-top:8px;">
+                <button class="warning" onclick="toggleHint(${q.id})">Dúvida / dica</button>
+              </div>
+              ${hintOpen[q.id] ? `<div class="hint-box"><strong>Dica:</strong><br>${q.hint}</div>` : ''}
+              ${q.options.map((opt, idx) => {
+                let className = 'option';
+                if (answers[q.id] === idx) className += ' selected';
+                if (showAnswers && idx === q.answer) className += ' correct';
+                if (showAnswers && answers[q.id] === idx && idx !== q.answer) className += ' wrong';
+                return `<button class="${className}" onclick="selectOption(${q.id}, ${idx})">${String.fromCharCode(65 + idx)}) ${opt}</button>`;
+              }).join('')}
+            </div>
+          `;
+        }
+
+        return `
+          <div class="card">
+            <div class="question-header">
+              <div class="muted">${q.subject} • Questão ${q.id}</div>
+              <span class="chip">Discursiva</span>
+            </div>
+            <h2>${q.question}</h2>
+            <div class="row" style="margin-top:8px;">
+              <button class="warning" onclick="toggleHint(${q.id})">Dúvida / dica</button>
+              <span class="pill">${discursiveMarks[q.id] === 'correct' ? 'Marcada como certa' : discursiveMarks[q.id] === 'wrong' ? 'Marcada como errada' : 'Sem correção'}</span>
+            </div>
+            ${hintOpen[q.id] ? `<div class="hint-box"><strong>Dica:</strong><br>${q.hint}</div>` : ''}
+            <textarea placeholder="Digite sua resposta aqui..." oninput="saveText(${q.id}, this.value)">${answers[q.id] || ''}</textarea>
+            <div class="row" style="margin-top:10px;">
+              <button class="success" onclick="markDiscursive(${q.id}, 'correct')">Acertei</button>
+              <button class="danger" onclick="markDiscursive(${q.id}, 'wrong')">Errei</button>
+            </div>
+            ${showAnswers ? `<div class="answer-box"><strong>Resposta esperada:</strong><br>${q.sample}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectOption(id, idx) {
+      answers[id] = idx;
+      saveState();
+      renderQuiz();
+    }
+
+    function saveText(id, value) {
+      answers[id] = value;
+      saveState();
+    }
+
+    function markDiscursive(id, result) {
+      discursiveMarks[id] = result;
+      saveState();
+      renderQuiz();
+    }
+
+    function toggleHint(id) {
+      hintOpen[id] = !hintOpen[id];
+      saveState();
+      renderQuiz();
+    }
+
+    function toggleAnswers() {
+      showAnswers = !showAnswers;
+      renderQuiz();
+    }
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      renderQuiz();
+    }
+
+    function resetQuiz() {
+      if (!confirm('Tem certeza que quer resetar tudo?')) return;
+      for (const key in answers) delete answers[key];
+      for (const key in discursiveMarks) delete discursiveMarks[key];
+      for (const key in hintOpen) delete hintOpen[key];
+      showAnswers = false;
+      currentFilter = 'Todas';
+      saveState();
+      renderQuiz();
+    }
+
+    function submitScore() {
+      const inputName = document.getElementById('playerName').value.trim();
+      if (!inputName) {
+        alert('Coloca seu nome primeiro.');
+        return;
+      }
+      playerName = inputName;
+      localStorage.setItem('quizPlayerName', playerName);
+
+      const grade = getTotalGrade();
+      const ranking = JSON.parse(localStorage.getItem('quizRanking') || '[]');
+      ranking.push({
+        name: playerName,
+        score: `${grade.totalCorrect}/${grade.total}`,
+        percent: grade.percent,
+        date: new Date().toLocaleString('pt-BR')
+      });
+      ranking.sort((a,b) => b.percent - a.percent || b.score.localeCompare(a.score));
+      localStorage.setItem('quizRanking', JSON.stringify(ranking.slice(0, 20)));
+      renderRanking();
+      alert(`Pontuação enviada! ${playerName}: ${grade.totalCorrect}/${grade.total} (${grade.percent}%)`);
+    }
+
+    function renderRanking() {
+      const ranking = JSON.parse(localStorage.getItem('quizRanking') || '[]');
+      const tbody = document.getElementById('rankingBody');
+      if (!tbody) return;
+      if (!ranking.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty">Ninguém enviou ainda.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = ranking.map((item, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${item.name}</td>
+          <td><strong>${item.score}</strong> <span class="muted small">(${item.percent}%)</span></td>
+          <td class="small">${item.date}</td>
+        </tr>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
